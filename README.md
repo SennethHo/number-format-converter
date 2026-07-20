@@ -50,10 +50,22 @@ These ibox variations are accepted:
 1911 B5 (ibox)
 ```
 
+A-E input:
+
+```text
+6182 3A 3B 3C 3D 3E
+```
+
+Output:
+
+```text
+6182**#3#3#3#3#3
+```
+
 ## Validation
 
 - The leading number must contain exactly four digits. Leading zeroes are preserved.
-- Every first, second, third, ABCDE, or ibox value must be numeric and no greater than 10.
+- Every first, second, third, ABCDE, ibox, or labeled A-E value must be numeric and no greater than 10.
 - Invalid input produces a message identifying the exact line.
 - If any line is invalid, no partial output is produced.
 

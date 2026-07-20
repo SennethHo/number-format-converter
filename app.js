@@ -76,12 +76,40 @@
       return { output: ["**" + number + "#" + iboxValue] };
     }
 
+    // A-E format: 6182 3A 3B 3C 3D 3E -> 6182**#3#3#3#3#3
+    if (parts.length === 6) {
+      const expectedLetters = ["A", "B", "C", "D", "E"];
+      const values = [];
+
+      for (let index = 1; index < parts.length; index += 1) {
+        const itemMatch = parts[index].match(/^(\d+(?:\.\d+)?)([A-E])$/i);
+        const expectedLetter = expectedLetters[index - 1];
+
+        if (!itemMatch || itemMatch[2].toUpperCase() !== expectedLetter) {
+          return fail(
+            lineNumber,
+            "A-E format must contain values labeled A, B, C, D, and E in order."
+          );
+        }
+
+        const valueCheck = validateValue(
+          itemMatch[1],
+          expectedLetter + " value",
+          lineNumber
+        );
+        if (valueCheck.error) return valueCheck;
+        values.push(itemMatch[1]);
+      }
+
+      return { output: [number + "**#" + values.join("#")] };
+    }
+
     if (parts.length === 2) {
       const abcdeMatch = parts[1].match(/^(.+)ABCDE$/i);
       if (!abcdeMatch) {
         return fail(
           lineNumber,
-          "use the normal, ABCDE, or '1911 B5 (ibox)' format."
+          "use the normal, ABCDE, ibox, or labeled A-E format."
         );
       }
 
