@@ -1,0 +1,182 @@
+(function () {
+  "use strict";
+
+  const inputText = document.getElementById("inputText");
+  const outputText = document.getElementById("outputText");
+  const errorPanel = document.getElementById("errorPanel");
+  const errorList = document.getElementById("errorList");
+  const outputCount = document.getElementById("outputCount");
+  const statusMessage = document.getElementById("statusMessage");
+
+  document.getElementById("convertButton").addEventListener("click", convertInput);
+  document.getElementById("copyButton").addEventListener("click", copyOutput);
+  document.getElementById("clearButton").addEventListener("click", clearAll);
+  document.getElementById("pasteButton").addEventListener("click", pasteInput);
+
+  function convertInput() {
+    const lines = inputText.value.split(/\r?\n/);
+    const results = [];
+    const errors = [];
+
+    lines.forEach(function (rawLine, index) {
+      const line = rawLine.trim();
+      if (!line) return;
+
+      const conversion = convertLine(line, index + 1);
+      if (conversion.error) {
+        errors.push(conversion.error);
+      } else {
+        results.push.apply(results, conversion.output);
+      }
+    });
+
+    if (errors.length > 0) {
+      outputText.value = "";
+      updateOutputCount(0);
+      showErrors(errors);
+      statusMessage.textContent = "Conversion stopped. Correct the listed lines.";
+      errorPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+
+    hideErrors();
+    outputText.value = results.join("\n");
+    updateOutputCount(results.length);
+    statusMessage.textContent = results.length
+      ? "Conversion completed."
+      : "Enter at least one line to convert.";
+  }
+
+  function convertLine(line, lineNumber) {
+    const parts = line.split(/\s+/);
+    const number = parts[0];
+
+    if (!/^\d{4}$/.test(number)) {
+      return fail(lineNumber, "the number must contain exactly 4 digits.");
+    }
+
+    if (parts.length === 2) {
+      const abcdeMatch = parts[1].match(/^(.+)ABCDE$/i);
+      if (!abcdeMatch) {
+        return fail(
+          lineNumber,
+          "use '[number] [first] [second] [third]' or '[number] [value]ABCDE'."
+        );
+      }
+
+      const valueCheck = validateValue(abcdeMatch[1], "ABCDE value", lineNumber);
+      if (valueCheck.error) return valueCheck;
+
+      return {
+        output: [number + "**#" + Array(5).fill(abcdeMatch[1]).join("#")]
+      };
+    }
+
+    if (parts.length !== 3 && parts.length !== 4) {
+      return fail(
+        lineNumber,
+        "expected 2 or 3 values after the 4-digit number."
+      );
+    }
+
+    const valueNames = ["first value", "second value", "third value"];
+    for (let index = 1; index < parts.length; index += 1) {
+      const valueCheck = validateValue(parts[index], valueNames[index - 1], lineNumber);
+      if (valueCheck.error) return valueCheck;
+    }
+
+    const output = [number + "#" + parts[1] + "#" + parts[2]];
+    if (parts.length === 4) {
+      output.push("**" + number + "#" + parts[3]);
+    }
+
+    return { output: output };
+  }
+
+  function validateValue(rawValue, valueName, lineNumber) {
+    if (!/^\d+(?:\.\d+)?$/.test(rawValue)) {
+      return fail(lineNumber, valueName + " must be a valid number.");
+    }
+
+    const value = Number(rawValue);
+    if (value > 10) {
+      return fail(
+        lineNumber,
+        valueName + " is " + rawValue + "; it must not exceed 10."
+      );
+    }
+
+    return { value: value };
+  }
+
+  function fail(lineNumber, message) {
+    return { error: "Line " + lineNumber + ": " + message };
+  }
+
+  function showErrors(errors) {
+    errorList.textContent = "";
+    errors.forEach(function (error) {
+      const item = document.createElement("li");
+      item.textContent = error;
+      errorList.appendChild(item);
+    });
+    errorPanel.hidden = false;
+  }
+
+  function hideErrors() {
+    errorList.textContent = "";
+    errorPanel.hidden = true;
+  }
+
+  function updateOutputCount(count) {
+    outputCount.textContent = count + (count === 1 ? " line" : " lines");
+  }
+
+  async function copyOutput() {
+    if (!outputText.value) {
+      statusMessage.textContent = "There is no output to copy.";
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(outputText.value);
+    } catch (_) {
+      outputText.focus();
+      outputText.select();
+      document.execCommand("copy");
+      outputText.setSelectionRange(0, 0);
+    }
+
+    statusMessage.textContent = "Output copied to the clipboard.";
+  }
+
+  async function pasteInput() {
+    try {
+      const text = await navigator.clipboard.readText();
+      inputText.value = text;
+      statusMessage.textContent = "Text pasted.";
+      inputText.focus();
+    } catch (_) {
+      statusMessage.textContent = "Press and hold inside the input box, then tap Paste.";
+      inputText.focus();
+    }
+  }
+
+  function clearAll() {
+    inputText.value = "";
+    outputText.value = "";
+    updateOutputCount(0);
+    hideErrors();
+    statusMessage.textContent = "Ready";
+    inputText.focus();
+  }
+
+  // Expose the pure conversion function for automated checks.
+  window.NumberConverterCore = { convertLine: convertLine };
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("./service-worker.js");
+    });
+  }
+})();
