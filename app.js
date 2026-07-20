@@ -55,14 +55,21 @@
       return fail(lineNumber, "the number must contain exactly 4 digits.");
     }
 
-    // Ibox format: 1911 B5 (ibox) -> **1911#5
-    const isIboxFormat =
-      (parts.length === 2 || parts.length === 3) &&
-      /^B.+$/i.test(parts[1]) &&
-      (parts.length === 2 || /^\(ibox\)$/i.test(parts[2]));
+    // Ibox formats: B5(ibox) or B5 (ibox) -> **1911#5
+    const remainingText = parts.slice(1).join(" ");
+    if (/^B/i.test(remainingText)) {
+      const iboxMatch = remainingText.match(
+        /^B(\d+(?:\.\d+)?)\s*\(ibox\)$/i
+      );
 
-    if (isIboxFormat) {
-      const iboxValue = parts[1].substring(1);
+      if (!iboxMatch) {
+        return fail(
+          lineNumber,
+          "ibox format must look like 'B5(ibox)' or 'B5 (ibox)'."
+        );
+      }
+
+      const iboxValue = iboxMatch[1];
       const valueCheck = validateValue(iboxValue, "ibox value", lineNumber);
       if (valueCheck.error) return valueCheck;
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "number-converter-v2";
+const CACHE_NAME = "number-converter-v3";
 const APP_FILES = [
   "./",
   "./index.html",
