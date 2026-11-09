@@ -57,6 +57,19 @@
 
     const remainingText = parts.slice(1).join(" ");
 
+    // Combined B/S ibox format: B5 S5(ibox) or B5 S5 (ibox).
+    // B supplies the first value, S supplies the second value.
+    const bsMatch = remainingText.match(
+      /^B(\d+(?:\.\d+)?)\s+S(\d+(?:\.\d+)?)(?:\s*\(ibox\))?$/i
+    );
+    if (bsMatch) {
+      const bCheck = validateValue(bsMatch[1], "B value", lineNumber);
+      if (bCheck.error) return bCheck;
+      const sCheck = validateValue(bsMatch[2], "S value", lineNumber);
+      if (sCheck.error) return sCheck;
+      return { output: ["**" + number + "#" + bsMatch[1] + "#" + bsMatch[2]] };
+    }
+
     // S format, optionally followed by (ibox): S5 -> **1234#0#5.
     // It may also follow two normal values: 1234 3 2 S5.
     const sMatch = remainingText.match(
