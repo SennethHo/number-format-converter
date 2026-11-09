@@ -55,8 +55,50 @@
       return fail(lineNumber, "the number must contain exactly 4 digits.");
     }
 
-    // Ibox formats: B5(ibox) or B5 (ibox) -> **1911#5
     const remainingText = parts.slice(1).join(" ");
+
+    // S format, optionally followed by (ibox): S5 -> **1234#0#5.
+    // It may also follow two normal values: 1234 3 2 S5.
+    const sMatch = remainingText.match(
+      /^(?:(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s+)?S(\d+(?:\.\d+)?)(?:\s*\(ibox\))?$/i
+    );
+    if (sMatch) {
+      const output = [];
+      if (sMatch[1] !== undefined) {
+        for (let i = 1; i <= 2; i += 1) {
+          const check = validateValue(sMatch[i], i === 1 ? "first value" : "second value", lineNumber);
+          if (check.error) return check;
+        }
+        output.push(number + "#" + sMatch[1] + "#" + sMatch[2]);
+      }
+      const check = validateValue(sMatch[3], "S value", lineNumber);
+      if (check.error) return check;
+      output.push("**" + number + "#0#" + sMatch[3]);
+      return { output: output };
+    }
+
+    // Grouped A-E labels, e.g. 5ABC 3DE -> **1234#5#5#5#3#3.
+    if (parts.length >= 2 && parts.slice(1).every(function (part) {
+      return /^(?:\d+(?:\.\d+)?[A-E]+)+$/i.test(part);
+    })) {
+      const values = [];
+      let labels = "";
+      for (const part of parts.slice(1)) {
+        const groups = part.matchAll(/(\d+(?:\.\d+)?)([A-E]+)/gi);
+        for (const match of groups) {
+          const check = validateValue(match[1], "labeled value", lineNumber);
+          if (check.error) return check;
+          labels += match[2].toUpperCase();
+          for (let i = 0; i < match[2].length; i += 1) values.push(match[1]);
+        }
+      }
+      if (labels !== "ABCDE") {
+        return fail(lineNumber, "grouped labels must cover A, B, C, D, E exactly once and in order.");
+      }
+      return { output: [number + "**#" + values.join("#")] };
+    }
+
+    // Ibox formats: B5(ibox) or B5 (ibox) -> **1911#5
     if (/^B/i.test(remainingText)) {
       const iboxMatch = remainingText.match(
         /^B(\d+(?:\.\d+)?)\s*\(ibox\)$/i
