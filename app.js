@@ -203,10 +203,10 @@
     }
 
     const value = Number(rawValue);
-    if (value > 10) {
+    if (value > 50) {
       return fail(
         lineNumber,
-        valueName + " is " + rawValue + "; it must not exceed 10."
+        valueName + " is " + rawValue + "; it must not exceed 50."
       );
     }
 
